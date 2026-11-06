@@ -53,6 +53,10 @@ namespace WinUiXaml.Workspace
                 string? customAfterCSharpTargets = null,
                 ImmutableArray<ResolvedProjectReference> resolvedProjectReferences = default,
                 bool isWinUiProject = false,
+                bool useWinUi = false,
+                bool useWpf = false,
+                bool isProGpuWinUiProject = false,
+                bool allowsMinimalMetadataFallback = false,
                 ImmutableArray<PackageReference> packageReferences = default,
                 ImmutableArray<string> buildInputFiles = default,
                 string? targetFramework = null)
@@ -67,6 +71,10 @@ namespace WinUiXaml.Workspace
                 CustomAfterCSharpTargets = customAfterCSharpTargets;
                 ResolvedProjectReferences = resolvedProjectReferences;
                 IsWinUiProject = isWinUiProject;
+                UseWinUi = useWinUi;
+                UseWpf = useWpf;
+                IsProGpuWinUiProject = isProGpuWinUiProject;
+                AllowsMinimalMetadataFallback = allowsMinimalMetadataFallback;
                 PackageReferences = packageReferences;
                 BuildInputFiles = buildInputFiles;
                 TargetFramework = targetFramework;
@@ -79,6 +87,10 @@ namespace WinUiXaml.Workspace
             public ImmutableArray<string> ProjectReferences { get; }
             public ImmutableArray<ResolvedProjectReference> ResolvedProjectReferences { get; }
             public bool IsWinUiProject { get; }
+            public bool UseWinUi { get; }
+            public bool UseWpf { get; }
+            public bool IsProGpuWinUiProject { get; }
+            public bool AllowsMinimalMetadataFallback { get; }
             public ImmutableArray<PackageReference> PackageReferences { get; }
             public ImmutableArray<string> BuildInputFiles { get; }
             public string? TargetFramework { get; }
@@ -361,6 +373,7 @@ namespace WinUiXaml.Workspace
                 // remove-list, so a referenced project never sees it and is built normally.
                 arguments.Add("-p:WinUiXamlDesignTimeRoot=true");
             }
+            AppendHostCompatibilityProperties(arguments);
             AppendEvaluationRequests(arguments);
             AppendProperties(arguments, globalProperties);
 
@@ -418,6 +431,7 @@ namespace WinUiXaml.Workspace
                 fullPath,
                 "-nologo",
             };
+            AppendHostCompatibilityProperties(arguments);
             AppendEvaluationRequests(arguments);
             AppendProperties(arguments, globalProperties);
 
@@ -446,6 +460,7 @@ namespace WinUiXaml.Workspace
                 "-p:BuildingInsideVisualStudio=true",
                 "-getItem:Compile",
             };
+            AppendHostCompatibilityProperties(arguments);
             AppendEvaluationRequests(arguments);
             AppendProperties(arguments, globalProperties);
 
@@ -573,6 +588,9 @@ namespace WinUiXaml.Workspace
             arguments.Add("-getProperty:CustomAfterMicrosoftCSharpTargets");
             arguments.Add("-getProperty:MSBuildAllProjects");
             arguments.Add("-getProperty:UseWinUI");
+            arguments.Add("-getProperty:UseWPF");
+            arguments.Add("-getProperty:UseProGpuWinUI");
+            arguments.Add("-getProperty:UseXamlLanguageServerMinimalMetadataFallback");
             arguments.Add("-getProperty:TargetPlatformIdentifier");
             arguments.Add("-getProperty:EnableBindingDiagnostics");
         }
@@ -640,6 +658,10 @@ namespace WinUiXaml.Workspace
                 ReadProperty(root, "CustomAfterMicrosoftCSharpTargets"),
                 ReadResolvedProjectReferences(root, projectDirectory, globalProperties),
                 IsWinUiEvaluation(root),
+                string.Equals(ReadProperty(root, "UseWinUI"), "true", StringComparison.OrdinalIgnoreCase),
+                string.Equals(ReadProperty(root, "UseWPF"), "true", StringComparison.OrdinalIgnoreCase),
+                string.Equals(ReadProperty(root, "UseProGpuWinUI"), "true", StringComparison.OrdinalIgnoreCase),
+                string.Equals(ReadProperty(root, "UseXamlLanguageServerMinimalMetadataFallback"), "true", StringComparison.OrdinalIgnoreCase),
                 (((IEnumerable<JsonElement>?)ItemArray(root, "PackageReference")) ?? Enumerable.Empty<JsonElement>())
                     .Select(item => new PackageReference(
                         item.GetProperty("Identity").GetString()!,
@@ -742,6 +764,19 @@ namespace WinUiXaml.Workspace
                 }
 
                 arguments.Add($"-p:{pair.Key}={pair.Value}");
+            }
+        }
+
+        /// <summary>
+        /// A WinUI project targets Windows even when the language server itself runs on macOS or
+        /// Linux. The SDK rejects MSBuild evaluation on those hosts without this opt-in; the
+        /// project is inspected as metadata and is never launched there.
+        /// </summary>
+        private static void AppendHostCompatibilityProperties(List<string> arguments)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                arguments.Add("-p:EnableWindowsTargeting=true");
             }
         }
 
