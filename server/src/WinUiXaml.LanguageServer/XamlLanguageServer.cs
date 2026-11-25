@@ -497,7 +497,8 @@ internal sealed partial class XamlLanguageServer
             p.TextDocument.Uri,
             p.TextDocument.Text,
             p.TextDocument.Version,
-            ImplicitNamespacePolicy.IsEnabled(_resolver.Profile, LspUri.ToPath(p.TextDocument.Uri)));
+            ImplicitNamespacePolicy.IsEnabled(_resolver.Profile, LspUri.ToPath(p.TextDocument.Uri)),
+            ImplicitNamespacePolicy.ExpressionsEnabled(_resolver.Profile, LspUri.ToPath(p.TextDocument.Uri)));
         _documents[p.TextDocument.Uri] = doc;
         await RevalidateProjectInputsAsync(doc.Uri).ConfigureAwait(false);
         await PublishDiagnosticsAsync(doc).ConfigureAwait(false);
@@ -517,7 +518,8 @@ internal sealed partial class XamlLanguageServer
             p.TextDocument.Uri,
             text,
             p.TextDocument.Version,
-            ImplicitNamespacePolicy.IsEnabled(_resolver.Profile, LspUri.ToPath(p.TextDocument.Uri)));
+            ImplicitNamespacePolicy.IsEnabled(_resolver.Profile, LspUri.ToPath(p.TextDocument.Uri)),
+            ImplicitNamespacePolicy.ExpressionsEnabled(_resolver.Profile, LspUri.ToPath(p.TextDocument.Uri)));
         _documents[p.TextDocument.Uri] = doc;
         await PublishDiagnosticsAsync(doc).ConfigureAwait(false);
     }
