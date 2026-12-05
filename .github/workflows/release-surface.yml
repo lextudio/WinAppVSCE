@@ -113,6 +113,23 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\package\Surface\win-arm64" C:\odsurf -Recurse
           ./surface/Smoke-Surface.ps1 -SurfaceExe C:\odsurf\Surface.exe -OutPng "$env:RUNNER_TEMP\smoke-arm64.png"
 
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+          architecture: arm64
+
+      # OpenDevelop runs the provisioner as "dotnet exec SurfaceProvisioner.dll" with the native dotnet, so on this runner an
+      # x64-only DLL fails to load ("The assembly architecture is not compatible"). Without arguments a loaded provisioner answers
+      # with its JSON result naming the missing --project option, which proves the DLL ran.
+      - name: Run the packaged SurfaceProvisioner with the native ARM64 dotnet
+        shell: pwsh
+        run: |
+          $dotnet = Join-Path $env:DOTNET_ROOT 'dotnet.exe'
+          $dll = "$env:RUNNER_TEMP\package\HostSDK\SurfaceProvisioner\SurfaceProvisioner.dll"
+          $output = & $dotnet exec --roll-forward Major $dll 2>&1 | Out-String
+          $output
+          if ($output -notmatch 'Missing required option: --project') { throw 'The packaged SurfaceProvisioner did not run under the native ARM64 dotnet.' }
+
   publish:
     name: Publish GitHub Packages
     needs: build

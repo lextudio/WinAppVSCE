@@ -23,8 +23,11 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Platforms>x64</Platforms>
-    <PlatformTarget>x64</PlatformTarget>
+    <!-- AnyCPU: OpenDevelop runs the DLL through the selected dotnet ("dotnet exec SurfaceProvisioner.dll"), which is native ARM64
+         on Windows ARM64. An x64-only assembly failed there with "The assembly architecture is not compatible with the current
+         process architecture". The provisioner itself is architecture-neutral: it builds hosts for the platform and RID that
+         its options name. The apphost (SurfaceProvisioner.exe) still follows the build machine. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <AssemblyName>SurfaceProvisioner</AssemblyName>
     <RootNamespace>SurfaceProvisioner</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>

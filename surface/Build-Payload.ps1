@@ -70,11 +70,35 @@ try {
     Copy-Item "$PSScriptRoot\LICENSE.winui-vsc.txt" "$sdk\LICENSE.winui-vsc.txt"
     Set-Content "$sdk\template-baseline.txt" ($baselinePackages -join "`n") -NoNewline -Encoding ASCII
     & dotnet build "$work\SurfaceProvisioner\SurfaceProvisioner.csproj" -c $Configuration `
-        -p:Platform=x64 -o "$sdk\SurfaceProvisioner" --nologo -v minimal | Out-Host
+        -o "$sdk\SurfaceProvisioner" --nologo -v minimal | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "SurfaceProvisioner build failed (exit $LASTEXITCODE)." }
     foreach ($file in @("SurfaceProvisioner.exe", "SurfaceProvisioner.dll",
         "SurfaceProvisioner.runtimeconfig.json", "SurfaceProvisioner.deps.json")) {
         Assert-File "$sdk\SurfaceProvisioner\$file"
+    }
+    # The DLL must load in an ARM64 dotnet as well as an x64 one (OpenDevelop runs it with "dotnet exec"): an IL-only
+    # AnyCPU assembly is a PE32 image whose machine is I386 and whose CLR header has ILONLY without 32BITREQUIRED.
+    # Plain byte parsing, so Windows PowerShell 5.1 can run it too (no System.Reflection.PortableExecutable there).
+    $bytes = [IO.File]::ReadAllBytes("$sdk\SurfaceProvisioner\SurfaceProvisioner.dll")
+    $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+    $machine = [BitConverter]::ToUInt16($bytes, $pe + 4)
+    $optional = $pe + 24
+    $magic = [BitConverter]::ToUInt16($bytes, $optional)
+    # Data directory 14 (the CLR header) follows the 96-byte PE32 optional header fields.
+    $clrRva = [BitConverter]::ToUInt32($bytes, $optional + 96 + 14 * 8)
+    $sections = $optional + [BitConverter]::ToUInt16($bytes, $pe + 20)
+    $flags = $null
+    for ($i = 0; $i -lt [BitConverter]::ToUInt16($bytes, $pe + 6); $i++) {
+        $section = $sections + 40 * $i
+        $va = [BitConverter]::ToUInt32($bytes, $section + 12)
+        $size = [BitConverter]::ToUInt32($bytes, $section + 8)
+        if ($clrRva -ge $va -and $clrRva -lt $va + $size) {
+            $flags = [BitConverter]::ToUInt32($bytes, [BitConverter]::ToUInt32($bytes, $section + 20) + $clrRva - $va + 16)
+        }
+    }
+    # 0x14C = I386, 0x10B = PE32; CLR flag 1 = ILONLY, 2 = 32BITREQUIRED.
+    if ($machine -ne 0x14C -or $magic -ne 0x10B -or $null -eq $flags -or -not ($flags -band 1) -or ($flags -band 2)) {
+        throw ("SurfaceProvisioner.dll is not AnyCPU (machine 0x{0:X}, magic 0x{1:X}, CLR flags {2}); an ARM64 dotnet cannot load it." -f $machine, $magic, $flags)
     }
     # Every source/asset and the provisioner implementation affect this distribution identity.
     # Explicit source tree enumeration avoids compiled MVID/build timestamp fingerprints.
