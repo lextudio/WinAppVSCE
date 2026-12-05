@@ -129,6 +129,8 @@ jobs:
           $output = & $dotnet exec --roll-forward Major $dll 2>&1 | Out-String
           $output
           if ($output -notmatch 'Missing required option: --project') { throw 'The packaged SurfaceProvisioner did not run under the native ARM64 dotnet.' }
+          # Without arguments the provisioner exits 1 by design; the runner's pwsh wrapper would turn that into the step's result.
+          $global:LASTEXITCODE = 0
 
   publish:
     name: Publish GitHub Packages
