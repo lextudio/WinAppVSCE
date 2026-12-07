@@ -164,7 +164,14 @@ namespace WinUiXaml.Workspace
                     .Where(path => path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
                     .ToImmutableArray(),
                 parsed.AnalyzerConfigPaths.Select(Resolve).ToImmutableArray(),
-                parsed.AdditionalFiles.Select(file => Resolve(file.Path)).ToImmutableArray(),
+                // csc keeps one AdditionalText per path however often the path is named. MSBuild names a
+                // file twice as soon as two targets add it (an SDK that feeds its XAML pages to a generator
+                // and a project that still lists them), and a generator handed the same file twice adds
+                // one hint name twice, which fails the whole generator rather than one file.
+                parsed.AdditionalFiles
+                    .Select(file => Resolve(file.Path))
+                    .Distinct(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
+                    .ToImmutableArray(),
                 parseOptions.PreprocessorSymbolNames.ToImmutableArray(),
                 aliases.ToImmutable(),
                 embedded.ToImmutable(),

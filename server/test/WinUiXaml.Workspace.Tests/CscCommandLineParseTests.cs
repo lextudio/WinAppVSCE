@@ -129,6 +129,20 @@ public class CscCommandLineParseTests
         Assert.Equal(@"C:\path with spaces\Foo.dll", Assert.Single(parsed.References));
     }
 
+    /// <summary>MSBuild names an additional file once per target that adds it. csc keeps one AdditionalText per path; a generator given the same XAML file twice adds one hint name twice and the whole generator fails, so the editor loses every generated member and diagnostic of the project.</summary>
+    [Fact]
+    public void Parse_KeepsAnAdditionalFileNamedTwiceOnce()
+    {
+        var parsed = Parse(
+            @"/additionalfile:MainWindow.xaml",
+            @"/additionalfile:Other.xaml",
+            "/additionalfile:./MainWindow.xaml");
+
+        Assert.Equal(2, parsed.AdditionalFiles.Length);
+        Assert.EndsWith("MainWindow.xaml", parsed.AdditionalFiles[0]);
+        Assert.EndsWith("Other.xaml", parsed.AdditionalFiles[1]);
+    }
+
     [Fact]
     public void Parse_CapturesAnalyzerConfigsAndAdditionalFiles()
     {
