@@ -83,6 +83,7 @@ public sealed class WellFormednessTests
     [InlineData("<Button Content=\"{Binding Mode=OneWay, Path}\"/>")]
     [InlineData("<Button Content=\"{Binding Path} extra\"/>")]
     [InlineData("<Button Content=\"{ }\"/>")]
+    [InlineData("<TextBlock Text=\"{Binding Total, StringFormat=Total: {0:0.00}} extra\"/>")]
     public void MalformedMarkupExtensions_AreReported(string text)
     {
         Single(text, XamlDiagnosticIds.MalformedMarkupExtension);
@@ -107,6 +108,9 @@ public sealed class WellFormednessTests
     [InlineData("<TextBlock Text=\"{Binding Price, Converter={StaticResource C}, ConverterParameter={}{0:N2}}\"/>")]
     [InlineData("<TextBlock Text=\"{Binding Name, FallbackValue={}{none}}\"/>")]
     [InlineData("<TextBlock Text=\"{Binding Price, StringFormat={}{0,8:N2}, Mode=OneWay}\"/>")]
+    [InlineData("<TextBlock Text=\"{Binding Percent, StringFormat=Tip: {0:0}%}\"/>")]
+    [InlineData("<TextBlock Text=\"{Binding Total, StringFormat=Total: {0:0.00}}\"/>")]
+    [InlineData("<TextBlock Text=\"{Binding Total, StringFormat=Total: {0:0.00}, Mode=OneWay}\"/>")]
     [InlineData("<TextBlock Text=\"{x:Bind sys:String.Format('It^'s {0}', Name)}\"/>")]
     [InlineData("<TextBlock Text=\"{x:Bind sys:String.Format(&apos;It^&apos;s {0}&apos;, Name)}\"/>")]
     [InlineData("<Button Content=\"{}{literal}\"/>")]

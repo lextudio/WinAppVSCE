@@ -592,7 +592,7 @@ namespace WinUiXaml.Xaml
                     p += 2;
                 }
 
-                ScanMarkupValue(ref p, limit, stopAtOpenBrace: false, balanceBraces: literal);
+                ScanMarkupValue(ref p, limit, stopAtOpenBrace: false);
 
                 int valEnd = TrimEnd(valStart, p);
                 string val = _text.Substring(valStart, valEnd - valStart);
@@ -617,8 +617,9 @@ namespace WinUiXaml.Xaml
             return new XamlMarkupExtensionArgument(null, null, positional, TextSpan.FromBounds(posStart, posEnd), null, TextSpan.FromBounds(posStart, p));
         }
 
-        /// <summary>Advances to the ',' or '}' ending a markup value, skipping parenthesized commas, escapes, and quoted text.</summary>
-        private void ScanMarkupValue(ref int p, int limit, bool stopAtOpenBrace, bool balanceBraces = false)
+        /// <summary>Advances to the ',' or '}' ending a markup value, skipping parenthesized commas, escapes, and quoted text.
+        /// Unless it stops at an open brace, balanced braces belong to the value, as in WPF's StringFormat=Tip: {0:0}%.</summary>
+        private void ScanMarkupValue(ref int p, int limit, bool stopAtOpenBrace)
         {
             int valueStart = p;
             int parenDepth = 0;
@@ -666,7 +667,7 @@ namespace WinUiXaml.Xaml
                     continue;
                 }
 
-                if (balanceBraces && c == '{')
+                if (!stopAtOpenBrace && c == '{')
                 {
                     braceDepth++;
                     p++;
@@ -680,7 +681,7 @@ namespace WinUiXaml.Xaml
                     continue;
                 }
 
-                if (c == '}' || (stopAtOpenBrace && c == '{'))
+                if (c == '}' || c == '{')
                 {
                     break;
                 }
