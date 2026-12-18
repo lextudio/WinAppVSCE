@@ -20,6 +20,7 @@ internal sealed partial class XamlLanguageServer
                 Message = d.Message,
             });
         }
+        syntactic.AddRange(XamlNamespaceActions.UnusedRootNamespaceDiagnostics(doc));
         syntactic = FilterDiagnosticsForLevel(syntactic, diagnosticsLevel);
 
         if (!await PublishCurrentDiagnosticsAsync(

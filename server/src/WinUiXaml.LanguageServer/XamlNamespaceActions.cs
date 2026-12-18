@@ -5,15 +5,42 @@ namespace WinUiXaml.LanguageServer;
 
 internal static class XamlNamespaceActions
 {
-    public static List<TextEdit> RemoveUnusedRootNamespaces(TextDocument doc)
+    /// <summary>A root namespace declaration whose prefix nothing in the document uses.</summary>
+    public const string UnusedNamespaceCode = "WXAML0049";
+
+    public static List<TextEdit> RemoveUnusedRootNamespaces(TextDocument doc) =>
+        FindUnusedRootNamespaces(doc)
+            .Select(attribute => new TextEdit
+            {
+                Range = doc.RangeOf(ExpandRemovalSpan(doc.Text, attribute.Span)),
+                NewText = string.Empty,
+            })
+            .ToList();
+
+    /// <summary>
+    /// One hint per unused root prefix declaration, tagged Unnecessary so that an editor fades it, as it fades an unused
+    /// using directive. The same declarations are the ones "organize namespaces" removes.
+    /// </summary>
+    public static List<Diagnostic> UnusedRootNamespaceDiagnostics(TextDocument doc) =>
+        FindUnusedRootNamespaces(doc)
+            .Select(attribute => new Diagnostic
+            {
+                Range = doc.RangeOf(attribute.Span),
+                Severity = 4,
+                Code = UnusedNamespaceCode,
+                Message = $"The namespace prefix '{attribute.Name.FullName.Substring("xmlns:".Length)}' is declared but never used.",
+                Tags = new[] { DiagnosticTags.Unnecessary },
+            })
+            .ToList();
+
+    private static IEnumerable<XamlAttribute> FindUnusedRootNamespaces(TextDocument doc)
     {
         if (doc.Parsed.Root is not { } root)
         {
-            return new List<TextEdit>();
+            yield break;
         }
 
         var used = CollectUsedPrefixes(root);
-        var edits = new List<TextEdit>();
         foreach (var attribute in root.Attributes)
         {
             if (!attribute.IsNamespaceDeclaration ||
@@ -26,15 +53,9 @@ internal static class XamlNamespaceActions
             var prefix = attribute.Name.FullName.Substring("xmlns:".Length);
             if (!used.Contains(prefix))
             {
-                edits.Add(new TextEdit
-                {
-                    Range = doc.RangeOf(ExpandRemovalSpan(doc.Text, attribute.Span)),
-                    NewText = string.Empty,
-                });
+                yield return attribute;
             }
         }
-
-        return edits;
     }
 
     private static HashSet<string> CollectUsedPrefixes(XamlElement root)

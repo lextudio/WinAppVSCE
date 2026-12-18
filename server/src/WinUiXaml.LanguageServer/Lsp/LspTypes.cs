@@ -297,6 +297,15 @@ internal sealed class Diagnostic
 
     /// <summary>Opaque payload preserved by the client between publishDiagnostics and a later codeAction request (LSP 3.16+).</summary>
     [JsonPropertyName("data")] public object? Data { get; set; }
+
+    /// <summary>DiagnosticTag values (LSP 3.15+); see <see cref="DiagnosticTags"/>.</summary>
+    [JsonPropertyName("tags")] public int[]? Tags { get; set; }
+}
+
+internal static class DiagnosticTags
+{
+    /// <summary>Unused or unnecessary code; clients may fade it.</summary>
+    public const int Unnecessary = 1;
 }
 
 /// <summary>The Diagnostic.Data payload for an unknown-name diagnostic: the mistyped token plus the nearest valid names, best first</summary>

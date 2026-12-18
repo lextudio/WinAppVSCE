@@ -49,6 +49,34 @@ public class XamlNamespaceActionsTests
     }
 
     [Fact]
+    public void UnusedPrefixDeclarationsAreTaggedUnnecessaryHints()
+    {
+        var text = """
+            <Page
+                xmlns="using:Microsoft.UI.Xaml"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                xmlns:local="using:Sample"
+                xmlns:unused="using:Unused"
+                mc:Ignorable="d"
+                x:Class="Sample.Page">
+              <local:Widget />
+            </Page>
+            """;
+        var doc = new TextDocument("file:///C:/Page.xaml", text);
+
+        var diagnostic = Assert.Single(XamlNamespaceActions.UnusedRootNamespaceDiagnostics(doc));
+
+        Assert.Equal(XamlNamespaceActions.UnusedNamespaceCode, diagnostic.Code);
+        Assert.Equal(4, diagnostic.Severity);
+        Assert.Equal(new[] { 1 }, diagnostic.Tags);
+        Assert.Contains("'unused'", diagnostic.Message);
+        int start = doc.OffsetAt(diagnostic.Range.Start), end = doc.OffsetAt(diagnostic.Range.End);
+        Assert.Equal("xmlns:unused=\"using:Unused\"", text.Substring(start, end - start));
+    }
+
+    [Fact]
     public void CodeActionOffersOrganizeNamespacesEdit()
     {
         const string uri = "file:///C:/Page.xaml";
