@@ -355,4 +355,14 @@ public sealed class WinUiProjectEligibilityTests
 
         return null;
     }
+
+    /// <summary>The LibreWPF profile serves projects on OpenAvalon.Sdk and on its predecessor, with or without a version.</summary>
+    [Theory]
+    [InlineData("OpenAvalon.Sdk", true)]
+    [InlineData("OpenAvalon.Sdk/12.0.0", true)]
+    [InlineData("LibreWPF.Sdk", true)]
+    [InlineData("Microsoft.NET.Sdk", false)]
+    [InlineData("OpenAvalon.Sdk;Contoso.Sdk", false)]
+    public void LibreWpfProfile_SupportsItsSdks(string sdk, bool expected) =>
+        Assert.Equal(expected, XamlFrameworkProfile.LibreWpf.HasSupportedSdk(new XElement("Project", new XAttribute("Sdk", sdk))));
 }

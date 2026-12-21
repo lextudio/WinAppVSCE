@@ -85,7 +85,9 @@ public sealed class XamlFrameworkProfile
         {
             "uno" or "progpu" => sdks.All(sdk => sdk.Equals("Microsoft.NET.Sdk", StringComparison.OrdinalIgnoreCase) ||
                                                    sdk.Equals("Uno.Sdk", StringComparison.OrdinalIgnoreCase)),
-            "librewpf" => sdks.All(sdk => sdk.Equals("LibreWPF.Sdk", StringComparison.OrdinalIgnoreCase)),
+            // OpenAvalon.Sdk succeeds LibreWPF.Sdk; existing projects may still name the old one.
+            "librewpf" => sdks.All(sdk => sdk.Equals("OpenAvalon.Sdk", StringComparison.OrdinalIgnoreCase) ||
+                                          sdk.Equals("LibreWPF.Sdk", StringComparison.OrdinalIgnoreCase)),
             _ => sdks.All(sdk => sdk.Equals("Microsoft.NET.Sdk", StringComparison.OrdinalIgnoreCase) ||
                                  sdk.Equals("Microsoft.NET.Sdk.WindowsDesktop", StringComparison.OrdinalIgnoreCase)),
         };
