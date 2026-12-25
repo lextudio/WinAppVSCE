@@ -1,7 +1,5 @@
 using System.Text;
 using WinUiXaml.LanguageServer;
-using WinUiXaml.LanguageServer.Lsp;
-using WinUiXaml.Workspace;
 
 // Redirected stderr must use UTF-8 too. LSP stdout uses its own raw byte stream.
 Console.OutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -13,13 +11,4 @@ DiagnosticLog.Initialize();
 using var stdin = Console.OpenStandardInput();
 using var stdout = Console.OpenStandardOutput();
 
-var connection = new JsonRpcConnection(stdin, stdout);
-using var resolver = new XamlProjectResolver(FrameworkProfileArguments.Parse(
-    args,
-    message => Console.Error.WriteLine($"[winui-xaml-ls] {message}")));
-var server = new XamlLanguageServer(connection, resolver);
-
-Console.Error.WriteLine("[winui-xaml-ls] ready");
-await connection.RunAsync().ConfigureAwait(false);
-Console.Error.WriteLine("[winui-xaml-ls] input closed; exiting");
-return server.ExitCode;
+return await ServerHost.RunAsync(stdin, stdout, args).ConfigureAwait(false);
