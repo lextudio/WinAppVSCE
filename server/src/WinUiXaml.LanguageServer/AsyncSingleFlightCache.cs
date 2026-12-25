@@ -35,21 +35,21 @@ internal sealed class AsyncSingleFlightCache<TKey, TValue> where TKey : notnull 
         Entry entry;
         lock (_gate)
         {
-            if (_entries.TryGetValue(key, out entry!))
+            if (!_entries.TryGetValue(key, out entry!))
             {
-                return entry.Task.Value;
+                var generation = _generation;
+                var cancellation = new AsyncCancellationLifetime();
+                entry = null!;
+                entry = new Entry(new Lazy<Task<TValue?>>(
+                    () => RunAsync(key, entry, generation, factory),
+                    LazyThreadSafetyMode.ExecutionAndPublication),
+                    cancellation);
+                _entries.Add(key, entry);
             }
-
-            var generation = _generation;
-            var cancellation = new AsyncCancellationLifetime();
-            entry = null!;
-            entry = new Entry(new Lazy<Task<TValue?>>(
-                () => RunAsync(key, entry, generation, factory),
-                LazyThreadSafetyMode.ExecutionAndPublication),
-                cancellation);
-            _entries.Add(key, entry);
         }
 
+        // Never under the lock, also not for an entry that exists: this waits while another caller
+        // starts the load, and the start takes the lock.
         return entry.Task.Value;
     }
 

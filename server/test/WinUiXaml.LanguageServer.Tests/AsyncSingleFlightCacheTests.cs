@@ -85,6 +85,40 @@ public sealed class AsyncSingleFlightCacheTests
     }
 
     [Fact]
+    public void SecondRequestDoesNotBlockTheLoadItWaitsFor()
+    {
+        // The start of a load runs on the first caller's thread and looks into the cache. The second
+        // caller arrives meanwhile and must not hold the cache while it waits for that start.
+        var cache = new AsyncSingleFlightCache<string, Value>();
+        var value = new Value("loaded");
+        using var loading = new ManualResetEventSlim();
+        using var lookUp = new ManualResetEventSlim();
+        Task<Value?>? firstTask = null, secondTask = null;
+        var first = new Thread(() => firstTask = cache.GetOrStart("page", (CancellationToken _, Func<Value, bool> publish) =>
+        {
+            loading.Set();
+            lookUp.Wait();
+            cache.TryGetLatest("page", out Value _);
+            Assert.True(publish(value));
+            return Task.FromResult<Value?>(value);
+        })) { IsBackground = true };
+        var second = new Thread(() => secondTask = cache.GetOrStart(
+            "page", () => Task.FromResult<Value?>(new Value("other")))) { IsBackground = true };
+
+        first.Start();
+        loading.Wait();
+        second.Start();
+        Assert.True(SpinWait.SpinUntil(
+            () => second.ThreadState.HasFlag(ThreadState.WaitSleepJoin), TimeSpan.FromSeconds(10)));
+        lookUp.Set();
+
+        Assert.True(first.Join(TimeSpan.FromSeconds(10)), "The load waits for the second request.");
+        Assert.True(second.Join(TimeSpan.FromSeconds(10)));
+        Assert.Same(firstTask, secondTask);
+        Assert.Same(value, firstTask!.Result);
+    }
+
+    [Fact]
     public async Task NullFaultAndCancellationAreEvictedForRetry()
     {
         var cache = new AsyncSingleFlightCache<string, Value>();
