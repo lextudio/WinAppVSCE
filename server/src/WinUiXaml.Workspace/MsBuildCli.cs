@@ -26,6 +26,13 @@ namespace WinUiXaml.Workspace
         public bool HostMissing { get; }
     }
 
+    /// <summary>For an application on a platform that starts no programs.</summary>
+    public static class DotnetCommand
+    {
+        /// <summary>Runs <c>dotnet</c> with the arguments, folder and environment of the start info, and returns its exit code, output and error output; the token ends it. Null, the default, starts the program.</summary>
+        public static Func<ProcessStartInfo, CancellationToken, (int ExitCode, string StandardOutput, string StandardError)>? Run { get; set; }
+    }
+
     /// <summary>Acquires MSBuild data by shelling out to <c>dotnet msbuild</c>, avoiding MSBuildLocator so Native AOT and trimming stay safe.</summary>
     internal static class MsBuildCli
     {
@@ -1144,6 +1151,26 @@ namespace WinUiXaml.Workspace
                 throw FailedToStart(hostMissing: true);
             }
 
+            if (DotnetCommand.Run is { } run)
+            {
+                using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                limit.CancelAfter(timeout);
+                try
+                {
+                    var result = run(startInfo, limit.Token);
+                    if (!limit.IsCancellationRequested)
+                    {
+                        return result;
+                    }
+                }
+                catch (OperationCanceledException) when (limit.IsCancellationRequested)
+                {
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                throw TimedOut(timeout);
+            }
+
             try
             {
                 process.Start();
@@ -1161,8 +1188,7 @@ namespace WinUiXaml.Workspace
             if (!process.WaitForExit((int)timeout.TotalMilliseconds))
             {
                 TryKill(process);
-                throw new MsBuildUnavailableException(
-                    $"MSBuild did not complete within {timeout.TotalMinutes:0} minutes.");
+                throw TimedOut(timeout);
             }
 
             // Flushes the async readers so no trailing output is lost.
@@ -1171,6 +1197,9 @@ namespace WinUiXaml.Workspace
 
             return (process.ExitCode, standardOutput.ToString(), standardError.ToString());
         }
+
+        private static MsBuildUnavailableException TimedOut(TimeSpan timeout) =>
+            new($"MSBuild did not complete within {timeout.TotalMinutes:0} minutes.");
 
         private static void TryKill(Process process)
         {
