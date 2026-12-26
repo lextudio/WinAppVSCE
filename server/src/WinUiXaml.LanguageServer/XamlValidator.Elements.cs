@@ -571,8 +571,9 @@ internal static partial class XamlValidator
         List<Diagnostic> diagnostics)
     {
         if (propertyType is INamedTypeSymbol namedPropertyType &&
-            typeSystem.Capabilities.ResourceDictionary is { } resourceDictionary &&
-            XamlTypeSystem.IsAssignableTo(namedPropertyType, resourceDictionary))
+            (typeSystem.Capabilities.ResourceDictionary is { } resourceDictionary &&
+             XamlTypeSystem.IsAssignableTo(namedPropertyType, resourceDictionary) ||
+             IsDictionary(namedPropertyType)))
         {
             // ResourceDictionary implements IDictionary, whose CLR element type is KeyValuePair.
             // XAML dictionary children are the keyed values themselves, not KeyValuePair objects.
@@ -606,6 +607,12 @@ internal static partial class XamlValidator
             }
         }
     }
+
+    /// <summary>The capabilities know WinUI's ResourceDictionary only; that of WPF implements the non-generic IDictionary.</summary>
+    private static bool IsDictionary(INamedTypeSymbol type) =>
+        type.AllInterfaces.Append(type).Any(candidate =>
+            candidate is { Name: "IDictionary", Arity: 0, ContainingNamespace: { } containing } &&
+            containing.ToDisplayString() == "System.Collections");
 
     private static void ValidateSetterProperty(
         XamlElement element,

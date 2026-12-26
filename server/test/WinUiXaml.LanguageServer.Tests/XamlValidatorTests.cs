@@ -1532,6 +1532,40 @@ public class XamlValidatorTests
     }
 
     [Fact]
+    public void DictionaryOfAnotherFramework_AcceptsSeveralValueObjects()
+    {
+        // As Window.Resources of WPF: its ResourceDictionary is not the one of WinUI, and an IDictionary only.
+        const string xaml = """
+            <Pane xmlns="using:OtherFramework" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+              <Pane.Resources>
+                <Animation x:Key="first" />
+                <Animation x:Key="second" />
+              </Pane.Resources>
+              <Pane.Other>
+                <Animation />
+              </Pane.Other>
+            </Pane>
+            """;
+        const string source = """
+            namespace OtherFramework
+            {
+                public class Animation { }
+                public abstract class ResourceDictionary : System.Collections.IDictionary { }
+                public class Pane
+                {
+                    public ResourceDictionary Resources { get; set; }
+                    public Pane Other { get; set; }
+                }
+            }
+            """;
+
+        var diagnostics = ValidateWithSource(xaml, source);
+        Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Code == XamlValidator.MultipleScalarChildrenCode);
+        // Only the property that is no dictionary.
+        Assert.Contains("'Pane'", Assert.Single(diagnostics, diagnostic => diagnostic.Code == XamlValidator.InvalidPropertyElementChildCode).Message);
+    }
+
+    [Fact]
     public void DictionaryPropertyElement_AcceptsKeyedValueObjects()
     {
         const string xaml = """
