@@ -719,9 +719,10 @@ internal static class XamlCodeActions
                 var elementType = element is null || typeSystem is null
                     ? null
                     : XamlSemanticFacts.ResolveElementType(element, typeSystem);
-                var memberType = elementType is null || attribute is null
+                var member = elementType is null || attribute is null
                     ? null
-                    : typeSystem!.FindAttributeMember(elementType, attribute.Name.LocalName)?.Type;
+                    : typeSystem!.FindAttributeMember(elementType, attribute.Name.LocalName);
+                var memberType = member?.Type;
                 string? replacement = memberType is null
                     ? null
                     : XamlValueConverter.GetDefaultLiteral(memberType);
@@ -734,7 +735,8 @@ internal static class XamlCodeActions
                         attribute.Value.Text,
                         memberType,
                         typeSystem!,
-                        out bool isValid) &&
+                        out bool isValid,
+                        member?.Symbol) &&
                     isValid)
                 {
                     return false;

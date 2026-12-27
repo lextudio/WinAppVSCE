@@ -281,7 +281,7 @@ internal static partial class XamlValidator
 
         if (member.Kind == XamlMemberKind.Property && member.Type is not null)
         {
-            ValidateLiteralAttributeValue(attribute, member.Type, typeSystem, doc, diagnostics);
+            ValidateLiteralAttributeValue(attribute, member.Type, member.Symbol, typeSystem, doc, diagnostics);
         }
         else if (member.Kind == XamlMemberKind.Event &&
                  attribute.Value is { IsMarkupExtension: false, Quote: not null } emptyValue &&
@@ -324,6 +324,7 @@ internal static partial class XamlValidator
     private static void ValidateLiteralAttributeValue(
         XamlAttribute attribute,
         ITypeSymbol memberType,
+        ISymbol? member,
         XamlTypeSystem typeSystem,
         TextDocument doc,
         List<Diagnostic> diagnostics)
@@ -337,7 +338,7 @@ internal static partial class XamlValidator
         }
 
         var targetType = XamlValueConverter.UnwrapNullable(memberType);
-        if (!XamlValueConverter.TryValidate(value.Text, targetType, typeSystem, out var isValid) || isValid)
+        if (!XamlValueConverter.TryValidate(value.Text, targetType, typeSystem, out var isValid, member) || isValid)
         {
             return;
         }
@@ -405,9 +406,9 @@ internal static partial class XamlValidator
         // Owner.Property is also legal for an ordinary property when Owner is the
         // element's own type (or one of its bases), for example Grid.ColumnDefinitions.
         if (XamlTypeSystem.IsAssignableTo(elementType, owner) &&
-            typeSystem.FindAttributeMember(elementType, memberName) is { Kind: XamlMemberKind.Property, Type: { } ordinaryType })
+            typeSystem.FindAttributeMember(elementType, memberName) is { Kind: XamlMemberKind.Property, Type: { } ordinaryType, Symbol: var ordinaryMember })
         {
-            ValidateLiteralAttributeValue(attribute, ordinaryType, typeSystem, doc, diagnostics);
+            ValidateLiteralAttributeValue(attribute, ordinaryType, ordinaryMember, typeSystem, doc, diagnostics);
             return;
         }
 
@@ -417,7 +418,8 @@ internal static partial class XamlValidator
             elementType);
         if (memberType is not null)
         {
-            ValidateLiteralAttributeValue(attribute, memberType, typeSystem, doc, diagnostics);
+            var accessor = typeSystem.GetAttachedProperties(owner).FirstOrDefault(candidate => candidate.Name == memberName)?.Symbol;
+            ValidateLiteralAttributeValue(attribute, memberType, accessor, typeSystem, doc, diagnostics);
             return;
         }
 

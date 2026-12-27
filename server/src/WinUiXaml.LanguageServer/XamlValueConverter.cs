@@ -13,10 +13,31 @@ internal static class XamlValueConverter
         string text,
         ITypeSymbol type,
         XamlTypeSystem typeSystem,
-        out bool isValid)
+        out bool isValid,
+        ISymbol? member = null)
     {
         text = text.Trim();
         type = UnwrapNullable(type);
+
+        // WPF converts a number with the converter of its property. Without a member the caller cannot say which that is.
+        if (typeSystem.IsWpf && member is not null &&
+            type.SpecialType is SpecialType.System_Double or SpecialType.System_Single)
+        {
+            switch (XamlTypeSystem.GetTypeConverterName(member))
+            {
+                case "System.Windows.LengthConverter":
+                    isValid = string.Equals(text, "Auto", StringComparison.OrdinalIgnoreCase) || IsValidLength(text);
+                    return true;
+                case "System.Windows.FontSizeConverter":
+                    isValid = IsValidLength(text);
+                    return true;
+                case null:
+                    break;
+                default:
+                    isValid = true;
+                    return false;
+            }
+        }
 
         if (type.TypeKind == TypeKind.Enum)
         {
@@ -172,6 +193,15 @@ internal static class XamlValueConverter
         (single
             ? float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _)
             : double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out _));
+
+    /// <summary>A number with or without one of the units of WPF's LengthConverter.</summary>
+    private static bool IsValidLength(string text)
+    {
+        var unit = LengthUnits.FirstOrDefault(unit => text.EndsWith(unit, StringComparison.OrdinalIgnoreCase)) ?? "";
+        return double.TryParse(text.Substring(0, text.Length - unit.Length), NumberStyles.Float, CultureInfo.InvariantCulture, out _);
+    }
+
+    private static readonly string[] LengthUnits = ["px", "in", "cm", "pt"];
 
     private static bool IsValidDoubleList(string text, int minimumCount, int maximumCount)
     {

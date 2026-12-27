@@ -150,6 +150,7 @@ namespace WinUiXaml.Workspace
             AddConventionNamespaces(xmlnsMap, assemblies, roots);
             return new XamlTypeSystem(compilation, assemblies, xmlnsMap, roots)
             {
+                IsWpf = roots == WpfPresentationRoots,
                 GlobalUsingTypesEnabled = globalUsingTypes ?? string.Equals(profile?.Id, "librewpf", StringComparison.Ordinal),
             };
         }
@@ -160,6 +161,28 @@ namespace WinUiXaml.Workspace
         /// turns it on per project only when Simpler XAML is on (XSG); a BAML project keeps the strict lookup.
         /// </summary>
         public bool GlobalUsingTypesEnabled { get; private init; }
+
+        /// <summary>True for WPF and LibreWPF projects.</summary>
+        public bool IsWpf { get; private init; }
+
+        /// <summary>The name of the converter a property, or the getter of an attached property, names with [TypeConverter]; null if it names none.</summary>
+        public static string? GetTypeConverterName(ISymbol? member)
+        {
+            for (; member is not null; member = (member as IPropertySymbol)?.OverriddenProperty)
+            {
+                var converter = member.GetAttributes().FirstOrDefault(attribute =>
+                    attribute.AttributeClass?.ToDisplayString() == "System.ComponentModel.TypeConverterAttribute");
+                if (converter is { ConstructorArguments: [var argument] })
+                {
+                    // Written as a type or as an assembly-qualified name.
+                    return argument.Value is ITypeSymbol type
+                        ? type.ToDisplayString()
+                        : (argument.Value as string)?.Split(',')[0].Trim();
+                }
+            }
+
+            return null;
+        }
 
         private IReadOnlyList<string>? _globalUsingNamespaces;
 
