@@ -36,6 +36,19 @@ public sealed class CompletionProviderResourceTests
         Assert.Contains(result.Items, item => item.Label == "ProjectKey0000");
     }
 
+    [Fact]
+    public void ElementCompletionAnswersNamesThatHaveTheWordInTheMiddle()
+    {
+        var typeSystem = CreateTypeSystem(Path.Combine(Path.GetTempPath(), "WinUiXaml.Tests", Guid.NewGuid().ToString("N")));
+        const string marked = """<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"><Bru|</Page>""";
+        var offset = marked.IndexOf('|');
+
+        var result = CompletionProvider.Provide(new TextDocument("file:///Page.xaml", marked.Remove(offset, 1)), offset, typeSystem);
+
+        Assert.Contains(result.Items, item => item.Label == "SolidColorBrush");
+        Assert.False(result.IsIncomplete);
+    }
+
     private const string Presentation = XamlTypeSystem.PresentationNamespace;
     private const string Xaml = XamlTypeSystem.XamlLanguageNamespace;
 

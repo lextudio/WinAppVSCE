@@ -36,6 +36,11 @@ internal static partial class CompletionProvider
                 typeSystem);
         }
 
+        // Every element is answered, not only those that begin with the word: the client filters, and may match in the middle
+        // of a name too. A first answer that came late, with the word already typed, would otherwise lack RadioButton for "But".
+        string word = local;
+        local = string.Empty;
+
         var items = new List<CompletionItem>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         bool resourceContext = IsResourceChildContext(doc, ctx, typeSystem);
@@ -120,6 +125,11 @@ internal static partial class CompletionProvider
         // Microsoft.UI.Xaml mapping before Microsoft.UI.Xaml.Controls; clients which cap a
         // completion response would otherwise never show common controls such as Grid.
         items.Sort((left, right) => string.Compare(left.SortText ?? left.Label, right.SortText ?? right.Label, StringComparison.Ordinal));
+        if (items.Count > MaxItems && word.Length > 0)
+        {
+            // The answer would be cut off: what begins with the word goes first.
+            items = items.OrderBy(item => StartsWith(item.FilterText ?? item.Label, word) ? 0 : 1).ToList();
+        }
         return Finish(items);
     }
 
